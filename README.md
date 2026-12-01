@@ -134,7 +134,7 @@ The integration **automatically detects** which sensors are available on your sp
 | Mining | Pauses (off) and resumes (on) mining without powering off the miner, e.g. to only mine when solar power is available |
 | Restart | Restarts the miner |
 
-The switch is only created when the firmware reports its mining state. AxeOS pauses and resumes mining in place (`miningPaused`). NerdQAxe firmware has no pause, so turning the switch off shuts down the ASICs (`shutdown`) and turning it on restarts the device, which takes a few seconds.
+The switch is only created when the firmware reports its mining state. AxeOS (`miningPaused`) and NerdOS, the NerdQAxe's Rust firmware (`miningState`), pause and resume mining in place. The C++ NerdQAxe firmware (ESP-Miner-NerdQAxePlus) has no pause, so turning the switch off shuts down the ASICs (`shutdown`) and turning it on restarts the device, which takes a few seconds.
 
 ### Firmware Update
 
@@ -142,7 +142,7 @@ The switch is only created when the firmware reports its mining state. AxeOS pau
 |--------|-------------|
 | Firmware | Shows the installed firmware version and whether a newer release is available on GitHub, with a link to the release and its notes |
 
-The update entity is informational: install the firmware through the AxeOS web interface. The latest release is looked up on GitHub every 6 hours ([ESP-Miner](https://github.com/bitaxeorg/ESP-Miner/releases), or [ESP-Miner-NerdQAxePlus](https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases) for NerdQAxe devices).
+The update entity is informational: install the firmware through the AxeOS web interface. The latest release is looked up on GitHub every 6 hours ([ESP-Miner](https://github.com/bitaxeorg/ESP-Miner/releases); for NerdQAxe devices [ESP-Miner-NerdQAxePlus](https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases) with the C++ firmware, or [nerd-os-rs](https://github.com/shufps/nerd-os-rs/releases) with NerdOS, counting its pre-releases while it has no stable release).
 
 ## Installation
 

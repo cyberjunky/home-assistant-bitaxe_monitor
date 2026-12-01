@@ -24,6 +24,8 @@ from .conftest import (
     BASE_URL,
     INFO_URL,
     mock_api,
+    nerdos_dashboard,
+    nerdos_info,
     nerdqaxe_dashboard,
     nerdqaxe_info,
     release_url,
@@ -251,6 +253,55 @@ async def test_nerdqaxe_entities(
     await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: entity_id}, blocking=True)
     posted = [str(url) for method, url, _, _ in aioclient_mock.mock_calls if method == "POST"]
     assert posted == [f"{BASE_URL}/api/system/shutdown", f"{BASE_URL}/api/system/restart"]
+
+
+async def test_nerdos_pauses_in_place(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """NerdOS, the NerdQAxe's Rust firmware, pauses and resumes without a restart."""
+    mock_api(aioclient_mock, nerdos_info(), dashboard=nerdos_dashboard())
+    aioclient_mock.post(f"{BASE_URL}/api/system/pause")
+    aioclient_mock.post(f"{BASE_URL}/api/system/resume")
+    await _setup(hass, mock_config_entry)
+
+    # Its own releases, the newest pre-release while there is no stable one
+    update = _state(hass, mock_config_entry, "update", "firmware")
+    assert update.attributes["title"] == "nerd-os-rs"
+    assert update.attributes["latest_version"] == "v2.0.0-beta.2"
+
+    entity_id = _state(hass, mock_config_entry, "switch", "mining").entity_id
+    assert hass.states.is_state(entity_id, STATE_ON)
+    await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    posted = [str(url) for method, url, _, _ in aioclient_mock.mock_calls if method == "POST"]
+    assert posted == [f"{BASE_URL}/api/system/pause", f"{BASE_URL}/api/system/resume"]
+
+
+@pytest.mark.parametrize(
+    ("state", "shutdown", "mining"),
+    [
+        ("pausing", False, STATE_OFF),
+        ("paused", False, STATE_OFF),
+        ("resuming", False, STATE_ON),
+        ("running", True, STATE_OFF),
+    ],
+)
+async def test_nerdos_mining_state(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    state: str,
+    shutdown: bool,
+    mining: str,
+) -> None:
+    """The NerdOS switch follows the pause state, and a shut down miner doesn't mine."""
+    info = {**nerdos_info(), "shutdown": shutdown}
+    mock_api(aioclient_mock, info, dashboard=nerdos_dashboard(state, shutdown))
+    await _setup(hass, mock_config_entry)
+
+    assert _state(hass, mock_config_entry, "switch", "mining").state == mining
 
 
 async def test_nerdqaxe_without_dashboard(
