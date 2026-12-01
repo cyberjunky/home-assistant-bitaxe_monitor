@@ -13,6 +13,9 @@ from .const import DOMAIN
 from .coordinator import BitaxeConfigEntry, BitaxeDataUpdateCoordinator
 from .entity import BitaxeEntity
 
+# NerdOS pause states in which the ASICs don't mine
+NOT_MINING_STATES = ("pausing", "paused")
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -21,10 +24,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up Bitaxe switch entities based on a config entry."""
     coordinator = entry.runtime_data
-    # AxeOS supports pause/resume and reports miningPaused. NerdQAxe firmware
-    # can only shut down the ASICs (reported as shutdown) and needs a restart
-    # to resume mining.
-    if "miningPaused" not in coordinator.snapshot and "shutdown" not in coordinator.snapshot:
+    # AxeOS (miningPaused) and NerdOS, the NerdQAxe's Rust firmware
+    # (miningState), pause and resume in place. The C++ NerdQAxe firmware can
+    # only shut down the ASICs (reported as shutdown) and needs a restart to
+    # resume mining.
+    if not any(key in coordinator.snapshot for key in ("miningPaused", "miningState", "shutdown")):
         return
 
     async_add_entities([BitaxeMiningSwitch(coordinator)])
@@ -42,12 +46,16 @@ class BitaxeMiningSwitch(BitaxeEntity, SwitchEntity):
     @property
     def _supports_pause(self) -> bool:
         """Return true if the firmware supports pausing and resuming."""
-        return "miningPaused" in (self.coordinator.data or {})
+        data = self.coordinator.data or {}
+        return "miningPaused" in data or "miningState" in data
 
     @property
     def is_on(self) -> bool | None:
         """Return true if the miner is mining."""
         data = self.coordinator.data or {}
+        if "miningPaused" not in data and "miningState" in data:
+            # NerdOS: paused in place, or shut down until a restart
+            return not data.get("shutdown") and data["miningState"] not in NOT_MINING_STATES
         paused = data.get("miningPaused", data.get("shutdown"))
         if paused is None:
             return None

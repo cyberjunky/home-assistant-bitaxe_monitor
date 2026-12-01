@@ -12,6 +12,7 @@ from custom_components.bitaxe.const import DOMAIN, STORAGE_KEY, STORAGE_VERSION
 from custom_components.bitaxe.update import (
     DATA_FIRMWARE,
     FIRMWARE_REPO_ESP_MINER,
+    FIRMWARE_REPO_NERDOS,
     FIRMWARE_REPO_NERDQAXE,
 )
 
@@ -87,6 +88,16 @@ def nerdqaxe_dashboard() -> dict[str, Any]:
     }
 
 
+def nerdos_info() -> dict[str, Any]:
+    """Return /api/system/info output of a NerdQAxe miner running NerdOS (Rust)."""
+    return {**nerdqaxe_info(), "version": "v2.0.0-beta.2"}
+
+
+def nerdos_dashboard(state: str = "running", shutdown: bool = False) -> dict[str, Any]:
+    """Return the NerdOS v2 dashboard output, with its pause state."""
+    return {**nerdqaxe_dashboard(), "system": {"shutdown": shutdown, "miningState": state}}
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Enable loading of the custom integration in all tests."""
@@ -140,3 +151,17 @@ def mock_api(
                 "body": "Release notes",
             },
         )
+    # NerdOS has only pre-releases so far: no latest release
+    aioclient_mock.get(release_url(FIRMWARE_REPO_NERDOS), status=404)
+    aioclient_mock.get(
+        f"https://api.github.com/repos/{FIRMWARE_REPO_NERDOS}/releases?per_page=10",
+        json=[
+            {"tag_name": "v2.0.0-beta.3", "draft": True},
+            {
+                "tag_name": "v2.0.0-beta.2",
+                "prerelease": True,
+                "html_url": f"https://github.com/{FIRMWARE_REPO_NERDOS}/releases/tag/v2.0.0-beta.2",
+                "body": "Release notes",
+            },
+        ],
+    )
