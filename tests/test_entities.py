@@ -297,7 +297,8 @@ async def test_nerdos_mining_state(
     mining: str,
 ) -> None:
     """The NerdOS switch follows the pause state, and a shut down miner doesn't mine."""
-    mock_api(aioclient_mock, nerdos_info(), dashboard=nerdos_dashboard(state, shutdown))
+    info = {**nerdos_info(), "shutdown": shutdown}
+    mock_api(aioclient_mock, info, dashboard=nerdos_dashboard(state, shutdown))
     await _setup(hass, mock_config_entry)
 
     assert _state(hass, mock_config_entry, "switch", "mining").state == mining
