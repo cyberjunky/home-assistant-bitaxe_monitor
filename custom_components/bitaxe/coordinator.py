@@ -79,6 +79,11 @@ class BitaxeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._dashboard_supported = dashboard is not None
                 if dashboard is not None:
                     data["chips"] = dashboard.get("performance", {}).get("chips", [])
+                    # NerdOS, the Rust successor firmware, pauses in place and
+                    # reports its pause state only here
+                    system = dashboard.get("system")
+                    if isinstance(system, dict) and isinstance(system.get("miningState"), str):
+                        data["miningState"] = system["miningState"]
 
         self._async_update_snapshot(data)
         return data

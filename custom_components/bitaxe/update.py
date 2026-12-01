@@ -2,6 +2,7 @@
 
 
 import logging
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -27,6 +28,9 @@ FIRMWARE_SCAN_INTERVAL = timedelta(hours=6)
 # GitHub repositories publishing the firmware releases
 FIRMWARE_REPO_ESP_MINER = "bitaxeorg/ESP-Miner"
 FIRMWARE_REPO_NERDQAXE = "shufps/ESP-Miner-NerdQAxePlus"
+FIRMWARE_REPO_NERDOS = "shufps/nerd-os-rs"
+GITHUB_API = "https://api.github.com/repos"
+GITHUB_HEADERS = {"Accept": "application/vnd.github+json"}
 
 # hass.data key holding one release coordinator per repository, shared by all miners
 DATA_FIRMWARE = f"{DOMAIN}_firmware"
@@ -34,8 +38,12 @@ DATA_FIRMWARE = f"{DOMAIN}_firmware"
 
 def _firmware_repo(data: dict[str, Any]) -> str:
     """Return the firmware repository matching the device."""
-    # Only the NerdQAxe firmware fork reports a deviceModel
+    # Only the NerdQAxe firmware lines report a deviceModel: the C++ line (1.x)
+    # and its Rust successor NerdOS (2.x, reports miningState)
     if "deviceModel" in data:
+        major = re.match(r"v?(\d+)\.", str(data.get("version") or ""))
+        if "miningState" in data or (major is not None and int(major.group(1)) >= 2):
+            return FIRMWARE_REPO_NERDOS
         return FIRMWARE_REPO_NERDQAXE
     return FIRMWARE_REPO_ESP_MINER
 
@@ -54,18 +62,35 @@ class BitaxeFirmwareCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=FIRMWARE_SCAN_INTERVAL,
         )
 
-    async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch the latest stable release."""
+    async def _async_get(self, url: str) -> Any:
+        """Get a GitHub API answer, None if it doesn't exist."""
         session = async_get_clientsession(self.hass)
-        url = f"https://api.github.com/repos/{self.repo}/releases/latest"
+        async with session.get(
+            url, headers=GITHUB_HEADERS, timeout=aiohttp.ClientTimeout(total=10)
+        ) as response:
+            if response.status == 404:
+                return None
+            response.raise_for_status()
+            return await response.json()
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        """Fetch the latest stable release.
+
+        While a repository has only pre-releases (NerdOS before 2.0.0) there
+        is no latest release; the newest pre-release counts then.
+        """
         try:
-            async with session.get(
-                url,
-                headers={"Accept": "application/vnd.github+json"},
-                timeout=aiohttp.ClientTimeout(total=10),
-            ) as response:
-                response.raise_for_status()
-                data = await response.json()
+            data = await self._async_get(f"{GITHUB_API}/{self.repo}/releases/latest")
+            if data is None:
+                releases = await self._async_get(f"{GITHUB_API}/{self.repo}/releases?per_page=10")
+                data = next(
+                    (
+                        release
+                        for release in (releases if isinstance(releases, list) else [])
+                        if isinstance(release, dict) and not release.get("draft")
+                    ),
+                    None,
+                )
         except (TimeoutError, aiohttp.ClientError, ValueError) as err:
             raise UpdateFailed(f"Error fetching {self.repo} release: {err}") from err
         if not isinstance(data, dict) or not data.get("tag_name"):
