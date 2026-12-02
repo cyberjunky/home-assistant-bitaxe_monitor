@@ -63,8 +63,11 @@ class BitaxeMiningSwitch(BitaxeEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Resume mining, restarting the device if it cannot resume in place."""
+        # A shut down miner (its ASICs off by the shutdown action, the display or
+        # an update) only mines again after a restart: NerdOS refuses a resume then
+        shutdown = bool((self.coordinator.data or {}).get("shutdown"))
         try:
-            if self._supports_pause:
+            if self._supports_pause and not shutdown:
                 await self.coordinator.client.async_resume_mining()
             else:
                 await self.coordinator.client.async_restart()
