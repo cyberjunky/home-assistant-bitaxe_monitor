@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import BitaxeApiError
 from .const import DOMAIN
-from .coordinator import BitaxeConfigEntry, BitaxeDataUpdateCoordinator
+from .coordinator import BitaxeConfigEntry, BitaxeDataUpdateCoordinator, is_nerdos
 from .entity import BitaxeEntity
 
 # NerdOS pause states in which the ASICs don't mine
@@ -47,7 +47,9 @@ class BitaxeMiningSwitch(BitaxeEntity, SwitchEntity):
     def _supports_pause(self) -> bool:
         """Return true if the firmware supports pausing and resuming."""
         data = self.coordinator.data or {}
-        return "miningPaused" in data or "miningState" in data
+        # NerdOS also when its dashboard poll failed: a shutdown instead of a
+        # pause could only be undone by a restart
+        return "miningPaused" in data or is_nerdos(data)
 
     @property
     def is_on(self) -> bool | None:
