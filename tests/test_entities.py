@@ -279,6 +279,24 @@ async def test_nerdos_pauses_in_place(
     assert posted == [f"{BASE_URL}/api/system/pause", f"{BASE_URL}/api/system/resume"]
 
 
+async def test_nerdos_restarts_after_a_shutdown(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """A shut down NerdOS miner refuses a resume: the switch restarts it instead."""
+    info = {**nerdos_info(), "shutdown": True}
+    mock_api(aioclient_mock, info, dashboard=nerdos_dashboard("paused", True))
+    aioclient_mock.post(f"{BASE_URL}/api/system/restart")
+    await _setup(hass, mock_config_entry)
+
+    entity_id = _state(hass, mock_config_entry, "switch", "mining").entity_id
+    assert hass.states.is_state(entity_id, STATE_OFF)
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    posted = [str(url) for method, url, _, _ in aioclient_mock.mock_calls if method == "POST"]
+    assert posted == [f"{BASE_URL}/api/system/restart"]
+
+
 @pytest.mark.parametrize(
     ("state", "shutdown", "mining"),
     [
