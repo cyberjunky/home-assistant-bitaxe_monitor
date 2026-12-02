@@ -2,7 +2,6 @@
 
 
 import logging
-import re
 from datetime import timedelta
 from typing import Any
 
@@ -18,6 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN
+from .coordinator import is_nerdos
 from .coordinator import BitaxeConfigEntry, BitaxeDataUpdateCoordinator
 from .entity import BitaxeEntity
 
@@ -40,10 +40,9 @@ def _firmware_repo(data: dict[str, Any]) -> str:
     """Return the firmware repository matching the device."""
     # Only the NerdQAxe firmware lines report a deviceModel: the C++ line (1.x)
     # and its Rust successor NerdOS (2.x, reports miningState)
+    if is_nerdos(data):
+        return FIRMWARE_REPO_NERDOS
     if "deviceModel" in data:
-        major = re.match(r"v?(\d+)\.", str(data.get("version") or ""))
-        if "miningState" in data or (major is not None and int(major.group(1)) >= 2):
-            return FIRMWARE_REPO_NERDOS
         return FIRMWARE_REPO_NERDQAXE
     return FIRMWARE_REPO_ESP_MINER
 

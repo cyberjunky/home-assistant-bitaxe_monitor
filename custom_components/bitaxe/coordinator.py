@@ -2,6 +2,7 @@
 
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -21,6 +22,22 @@ type BitaxeConfigEntry = ConfigEntry[BitaxeDataUpdateCoordinator]
 def snapshot_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the store holding the last known data of a miner."""
     return Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}.{entry_id}")
+
+
+def is_nerdos(data: dict[str, Any]) -> bool:
+    """Return true for NerdOS, the NerdQAxe's Rust firmware.
+
+    Only the NerdQAxe firmware lines report a deviceModel: the C++ line (1.x)
+    and NerdOS (2.x). NerdOS reports its pause state (miningState) only in its
+    v2 dashboard, so a poll whose dashboard request failed is told by the
+    version.
+    """
+    if "miningState" in data:
+        return True
+    if "deviceModel" not in data:
+        return False
+    major = re.match(r"v?(\d+)\.", str(data.get("version") or ""))
+    return major is not None and int(major.group(1)) >= 2
 
 
 class BitaxeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
