@@ -2,6 +2,7 @@
 
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -21,6 +22,22 @@ type BitaxeConfigEntry = ConfigEntry[BitaxeDataUpdateCoordinator]
 def snapshot_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the store holding the last known data of a miner."""
     return Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}.{entry_id}")
+
+
+def is_nerdos(data: dict[str, Any]) -> bool:
+    """Return true for NerdOS, the NerdQAxe's Rust firmware.
+
+    Only the NerdQAxe firmware lines report a deviceModel: the C++ line (1.x)
+    and NerdOS (2.x). NerdOS reports its pause state (miningState) only in its
+    v2 dashboard, so a poll whose dashboard request failed is told by the
+    version.
+    """
+    if "miningState" in data:
+        return True
+    if "deviceModel" not in data:
+        return False
+    major = re.match(r"v?(\d+)\.", str(data.get("version") or ""))
+    return major is not None and int(major.group(1)) >= 2
 
 
 class BitaxeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -43,6 +60,8 @@ class BitaxeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Whether the firmware has the v2 dashboard with per-chip hash rates,
         # None until probed
         self._dashboard_supported: bool | None = None
+        # NerdOS's last pause state, for polls whose dashboard request failed
+        self._mining_state: str | None = None
         self._store = snapshot_store(hass, entry.entry_id)
         # Last known data, which decides the entities and device info. Kept in
         # storage so the entities can be set up while the miner is switched off.
@@ -84,6 +103,12 @@ class BitaxeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     system = dashboard.get("system")
                     if isinstance(system, dict) and isinstance(system.get("miningState"), str):
                         data["miningState"] = system["miningState"]
+                        self._mining_state = data["miningState"]
+            # A failed dashboard request (a weak Wi-Fi link) says nothing about
+            # the pause: keep the last state instead of reporting a paused
+            # miner as mining
+            if "miningState" not in data and self._mining_state is not None:
+                data["miningState"] = self._mining_state
 
         self._async_update_snapshot(data)
         return data
