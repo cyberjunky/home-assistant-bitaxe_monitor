@@ -134,7 +134,7 @@ The integration **automatically detects** which sensors are available on your sp
 | Mining | Pauses (off) and resumes (on) mining without powering off the miner, e.g. to only mine when solar power is available |
 | Restart | Restarts the miner |
 
-The switch is only created when the firmware reports its mining state. AxeOS (`miningPaused`) and NerdOS, the NerdQAxe's Rust firmware (`miningState`), pause and resume mining in place. The C++ NerdQAxe firmware (ESP-Miner-NerdQAxePlus) has no pause, so turning the switch off shuts down the ASICs (`shutdown`) and turning it on restarts the device, which takes a few seconds.
+The switch is only created when the firmware reports its mining state. AxeOS (`miningPaused`) and NerdOS, the NerdQAxe's Rust firmware (`miningState`), pause and resume mining in place. The C++ NerdQAxe firmware (ESP-Miner-NerdQAxePlus) has no pause, so turning the switch off shuts down the ASICs (`shutdown`) and turning it on restarts the device, which takes a few seconds. A NerdOS miner that was shut down (by the shutdown button, for example) is restarted by the switch too, since NerdOS only resumes from a pause.
 
 ### Firmware Update
 
