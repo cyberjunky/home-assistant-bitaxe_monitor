@@ -297,6 +297,25 @@ async def test_nerdos_pauses_without_its_dashboard(
     assert posted == [f"{BASE_URL}/api/system/pause"]
 
 
+async def test_nerdos_keeps_its_pause_state_when_the_dashboard_fails(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """A paused NerdOS miner stays off when a later dashboard request fails."""
+    mock_api(aioclient_mock, nerdos_info(), dashboard=nerdos_dashboard("paused"))
+    await _setup(hass, mock_config_entry)
+    entity_id = _state(hass, mock_config_entry, "switch", "mining").entity_id
+    assert hass.states.is_state(entity_id, STATE_OFF)
+
+    aioclient_mock.clear_requests()
+    mock_api(aioclient_mock, nerdos_info())
+    aioclient_mock.get(f"{BASE_URL}/api/v2/dashboard", status=500)
+    await mock_config_entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.is_state(entity_id, STATE_OFF)
+
+
 async def test_nerdos_restarts_after_a_shutdown(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,

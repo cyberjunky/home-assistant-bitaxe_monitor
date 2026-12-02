@@ -60,6 +60,8 @@ class BitaxeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Whether the firmware has the v2 dashboard with per-chip hash rates,
         # None until probed
         self._dashboard_supported: bool | None = None
+        # NerdOS's last pause state, for polls whose dashboard request failed
+        self._mining_state: str | None = None
         self._store = snapshot_store(hass, entry.entry_id)
         # Last known data, which decides the entities and device info. Kept in
         # storage so the entities can be set up while the miner is switched off.
@@ -101,6 +103,12 @@ class BitaxeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     system = dashboard.get("system")
                     if isinstance(system, dict) and isinstance(system.get("miningState"), str):
                         data["miningState"] = system["miningState"]
+                        self._mining_state = data["miningState"]
+            # A failed dashboard request (a weak Wi-Fi link) says nothing about
+            # the pause: keep the last state instead of reporting a paused
+            # miner as mining
+            if "miningState" not in data and self._mining_state is not None:
+                data["miningState"] = self._mining_state
 
         self._async_update_snapshot(data)
         return data
