@@ -17,8 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN
-from .coordinator import is_nerdos
-from .coordinator import BitaxeConfigEntry, BitaxeDataUpdateCoordinator
+from .coordinator import BitaxeConfigEntry, BitaxeDataUpdateCoordinator, is_nerdos
 from .entity import BitaxeEntity
 
 _LOGGER = logging.getLogger(__name__)
