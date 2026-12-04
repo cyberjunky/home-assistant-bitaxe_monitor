@@ -1,10 +1,12 @@
 {
     "domain": "bitaxe",
     "name": "Bitaxe Monitor",
+    "categories": ["finance", "computers_network.monitoring"],
     "codeowners": [
         "@cyberjunky"
     ],
     "config_flow": true,
+    "connectivity": ["network"],
     "dependencies": [],
     "documentation": "https://github.com/cyberjunky/home-assistant-bitaxe_monitor",
     "integration_type": "device",
